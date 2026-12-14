@@ -66,14 +66,14 @@
                         <strong>{{ number_format($user->posts_count) }}</strong>
                         <span>{{ Str::plural('Post', $user->posts_count) }}</span>
                     </div>
-                    <div class="stat">
-                        <strong>{{ number_format($user->followers_count) }}</strong>
+                    <button type="button" class="stat follow-stat" data-follow-modal-open="followers" aria-haspopup="dialog">
+                        <strong id="followers-count">{{ number_format($user->followers_count) }}</strong>
                         <span>{{ Str::plural('Follower', $user->followers_count) }}</span>
-                    </div>
-                    <div class="stat">
-                        <strong>{{ number_format($user->following_count) }}</strong>
+                    </button>
+                    <button type="button" class="stat follow-stat" data-follow-modal-open="following" aria-haspopup="dialog">
+                        <strong id="following-count">{{ number_format($user->following_count) }}</strong>
                         <span>Following</span>
-                    </div>
+                    </button>
                 </div>
             </div>
 
@@ -144,4 +144,145 @@
             </div>
         @endif
     </div>
+
+    {{-- Modal Followers & Following (Fitur 2) --}}
+    <div class="follow-modal-backdrop" id="follow-modal" hidden>
+        <div class="follow-modal" role="dialog" aria-modal="true" aria-labelledby="follow-modal-title">
+            <div class="follow-modal-header">
+                <h2 id="follow-modal-title">Followers</h2>
+                <button type="button" class="follow-modal-close" data-follow-modal-close aria-label="Tutup">&times;</button>
+            </div>
+            <p class="follow-modal-feedback" id="follow-modal-feedback" role="status" aria-live="polite"></p>
+            <div class="follow-modal-list" id="follow-modal-list"></div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var authId = @json(auth()->id());
+            var profileUserId = @json($user->id);
+            var isOwnProfile = @json($isOwnProfile);
+            var followUrlTemplate = @json(route('profile.follow', ':username'));
+            var defaultAvatar = @json(asset('assets/IMG/jaki.jpg'));
+            // Data asli dari database (relasi Eloquent), bukan dummy.
+            var followers = @json($user->followers->map(fn ($u) => ['id' => $u->id, 'name' => $u->name ?: $u->username, 'username' => $u->username, 'avatar' => $u->profile?->profile_pic ?: asset('assets/IMG/jaki.jpg')])->values());
+            var followingList = @json($user->following->map(fn ($u) => ['id' => $u->id, 'name' => $u->name ?: $u->username, 'username' => $u->username, 'avatar' => $u->profile?->profile_pic ?: asset('assets/IMG/jaki.jpg')])->values());
+            // Akun yang sudah diikuti user yang sedang login (untuk status tombol).
+            var myFollowingIds = @json(auth()->user() ? auth()->user()->following->pluck('id')->values() : []);
+            var myFollowing = new Set(myFollowingIds);
+
+            var modal = document.getElementById('follow-modal');
+            var title = document.getElementById('follow-modal-title');
+            var list = document.getElementById('follow-modal-list');
+            var feedback = document.getElementById('follow-modal-feedback');
+            var attendeesCountEl = document.getElementById('followers-count');
+            var followingCountEl = document.getElementById('following-count');
+            var csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+            function formatCount(n) { return n.toLocaleString('id-ID'); }
+            function readCount(el) { return parseInt((el.textContent || '0').replace(/[^0-9]/g, ''), 10) || 0; }
+            function bump(el, delta) { if (el) el.textContent = formatCount(Math.max(0, readCount(el) + delta)); }
+            function setFeedback(msg, ok) {
+                feedback.textContent = msg || '';
+                feedback.className = 'follow-modal-feedback' + (msg ? (ok ? ' is-success' : ' is-error') : '');
+            }
+
+            function urlFor(username) { return followUrlTemplate.replace(':username', encodeURIComponent(username)); }
+
+            function requestFollow(username, follow) {
+                var body = new FormData();
+                if (!follow) body.append('_method', 'DELETE');
+                body.append('_token', csrf);
+                return fetch(urlFor(username), {
+                    method: 'POST',
+                    body: body,
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+            }
+
+            function renderItem(person, mode, btn) {
+                var row = document.createElement('div');
+                row.className = 'follow-user-item';
+                row.dataset.userId = person.id;
+                row.dataset.username = person.username;
+                var followed = myFollowing.has(person.id);
+                btn.textContent = followed ? 'Followed' : 'Follow';
+                btn.className = 'follow-toggle-btn ' + (followed ? 'is-followed' : 'is-follow');
+                btn.type = 'button';
+                if (person.id === authId) btn.hidden = true;
+                row.innerHTML = '<img class="follow-user-avatar" alt="">' +
+                    '<div class="follow-user-meta"><div class="follow-user-name"></div><div class="follow-user-handle"></div></div>';
+                row.querySelector('img').src = person.avatar || defaultAvatar;
+                row.querySelector('img').alt = person.name;
+                row.querySelector('.follow-user-name').textContent = person.name;
+                row.querySelector('.follow-user-handle').textContent = '@' + person.username;
+                row.appendChild(btn);
+                list.appendChild(row);
+            }
+
+            function openModal(mode) {
+                setFeedback('');
+                title.textContent = mode === 'followers' ? 'Followers' : 'Following';
+                list.innerHTML = '';
+                var people = mode === 'followers' ? followers : followingList;
+                if (!people.length) {
+                    var empty = document.createElement('p');
+                    empty.className = 'follow-empty-state';
+                    empty.textContent = mode === 'followers' ? 'Belum ada followers.' : 'Belum mengikuti siapa pun.';
+                    list.appendChild(empty);
+                }
+                people.forEach(function (person) { renderItem(person, mode, document.createElement('button')); });
+                modal.hidden = false;
+            }
+
+            function closeModal() { modal.hidden = true; }
+
+            document.querySelectorAll('[data-follow-modal-open]').forEach(function (btn) {
+                btn.addEventListener('click', function () { openModal(btn.dataset.followModalOpen); });
+            });
+            modal.querySelector('[data-follow-modal-close]').addEventListener('click', closeModal);
+            modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+
+            list.addEventListener('click', function (e) {
+                var btn = e.target.closest('.follow-toggle-btn');
+                if (!btn || btn.disabled) return;
+                var row = btn.closest('.follow-user-item');
+                var userId = parseInt(row.dataset.userId, 10);
+                var username = row.dataset.username;
+                var isFollowingList = title.textContent === 'Following';
+                var currentlyFollowing = myFollowing.has(userId);
+                var doFollow = !currentlyFollowing;
+
+                if (!doFollow && !window.confirm('Berhenti mengikuti @' + username + '?')) return;
+
+                btn.disabled = true;
+                setFeedback('');
+                requestFollow(username, doFollow).then(function (response) {
+                    if (!response.ok) throw new Error('Request failed');
+                    if (doFollow) {
+                        myFollowing.add(userId);
+                        btn.textContent = 'Followed';
+                        btn.className = 'follow-toggle-btn is-followed';
+                        setFeedback('Berhasil mengikuti @' + username + '.', true);
+                        if (isOwnProfile) bump(followingCountEl, 1);
+                        // Jika sedang di daftar Following (mode lain) tidak mungkin terjadi karena semua sudah Followed.
+                    } else {
+                        myFollowing.delete(userId);
+                        setFeedback('Berhasil berhenti mengikuti @' + username + '.', true);
+                        if (isFollowingList) {
+                            row.remove();
+                            followingList = followingList.filter(function (p) { return p.id !== userId; });
+                            if (isOwnProfile) bump(followingCountEl, -1);
+                        } else {
+                            btn.textContent = 'Follow';
+                            btn.className = 'follow-toggle-btn is-follow';
+                        }
+                    }
+                }).catch(function () {
+                    setFeedback('Gagal ' + (doFollow ? 'mengikuti' : 'berhenti mengikuti') + ' @' + username + '. Coba lagi.', false);
+                }).then(function () { btn.disabled = false; });
+            });
+        })();
+    </script>
 </x-app-layout>

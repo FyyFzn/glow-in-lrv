@@ -312,3 +312,149 @@
     text-decoration: underline;
     cursor: pointer;
 }
+
+/* ========== FOLLOWERS & FOLLOWING MODAL (Fitur 2) ========== */
+.follow-stat {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.follow-stat:hover strong {
+    text-decoration: underline;
+}
+
+.follow-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.follow-modal-backdrop[hidden] {
+    display: none;
+}
+
+.follow-modal {
+    width: 100%;
+    max-width: 420px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--card-bg);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.follow-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 8px;
+}
+
+.follow-modal-header h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.follow-modal-close {
+    border: none;
+    background: none;
+    font-size: 26px;
+    line-height: 1;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.follow-modal-feedback {
+    min-height: 18px;
+    margin: 0;
+    padding: 0 20px;
+    font-size: 13px;
+}
+
+.follow-modal-feedback.is-success { color: var(--accent-green); }
+.follow-modal-feedback.is-error { color: #e74c3c; }
+
+.follow-modal-list {
+    overflow-y: auto;
+    padding: 8px 12px 16px;
+}
+
+.follow-user-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 8px;
+}
+
+.follow-user-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #f2ece4;
+    flex-shrink: 0;
+}
+
+.follow-user-meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.follow-user-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.follow-user-handle {
+    font-size: 13px;
+    color: var(--text-tertiary);
+}
+
+.follow-toggle-btn {
+    min-width: 96px;
+    padding: 8px 16px;
+    border-radius: 24px;
+    border: 1px solid var(--accent-orange);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.follow-toggle-btn.is-follow {
+    background: var(--accent-orange);
+    color: #fff;
+}
+
+.follow-toggle-btn.is-followed {
+    background: transparent;
+    color: var(--accent-orange);
+}
+
+.follow-toggle-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.follow-empty-state {
+    padding: 24px 12px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-tertiary);
+}
